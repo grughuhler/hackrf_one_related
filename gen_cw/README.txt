@@ -1,7 +1,7 @@
 This directory contains program gen_cw.
 
 It creates IQ data files for transmission on the HackRF_one software
-defined radio device.
+defined radio device.  See YouTube video: https://youtu.be/20_xLExipms
 
 The out file will contain one or more sine waves with frequencies
 given by the offset list following -o.
