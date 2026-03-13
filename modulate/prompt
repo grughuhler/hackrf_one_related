@@ -1,0 +1,1 @@
+This directory contains a file named specification.txt.  Read it, analyze it, and create the program, Makefile, and README.txt file that it calls for. Be sure to meet all of the requirements in the specification.  Also, perform the build process using make and ensure that there are no build failures or warnings.

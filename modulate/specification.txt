@@ -1,0 +1,210 @@
+This file contains the specification for a program called "modulate".
+
+Overview:
+
+Program modulate's purpose is to read a wav format audio file and
+produce an IQ data file from it that is suitable to be transmitted by
+a hack rf one device using the hackrf_transfer program's -t option.
+
+You may assume that the file format used by the hackrf_one is a raw
+binary file containing interleaved I and Q values each of which is
+in signed PCM8 format, e.g. I0, Q0, I1, Q1, ...
+
+Modulate reads the wav audio file and modulates it using one of these
+standard RF modulations: continuous wave (CW), amplitude modulation
+(AM), single side band upper, single side band lower, dual side band
+suppressed carrier, narrow band FM, and stereo wide band FM.
+
+Requirements are listed below:
+
+Req1: Modulate will build and run on recent versions of either Ubuntu or
+      Fedora Linux.
+
+Req2: Modulate is to be implemented as a C command line application
+      controlled by command line arguments.
+
+Req3: Modulate may use libraries as long as they are available on both
+      Fedora and Ubuntu standard sofware repositories.  I have no
+      preference for libraries except that they must be in the Fedora
+      and Ubuntu repositories and be compatible with the other
+      requirements in this document.
+
+req4: Modulate will be built using a Makefile that will include a
+      clean target and also will automatically determine file
+      dependences in the build process.  It is acceptable to assume
+      GNU make.
+
+Req5: Modulate must be able to process any wav file that uses signed
+      PCM16 audio samples.  Generate an error message of the user
+      supplies a wav file that uses a coding other than this.
+
+Reg6: Modulate must be able to process either mono or stereo audio
+      input files.  If the input file is stereo, it must be mixed down
+      to mono in a manner that does not introduce audio clipping when
+      the modulation is anything other than stereo wide band FM (wfms)
+
+Req7: Wav file processing such as reading and mixing to mono must be
+      implemented in its own C file.
+
+Req8: Each RF modulation must be implemented in its own C file unless
+      the implementation is nearly identical for multiple modulations.
+
+Req9: Modulate will use double dash command line options exclusively.
+      These are of the form --option_name=option_value.
+
+Req10: Modulate will be invoked on the command line via:
+       modulate [options] input_wav_file_name, where all options are
+       optional becuase they have defaults.
+
+Req11: Modulate must avoid clipping in all processing stages including
+       preparing the I and Q samples in the file for hackrf_transfer.
+       Note that hackrf one using signed PCM8 format.
+
+Req12: Several command line arguments will accept a frequency or
+       bandwidth measured in Hz.  A number with no suffix will be
+       interpreted as a value in Hz.  A number with suffix K will be
+       multiplied by 1000 to get the value in Hz.  A number with
+       suffix M will be multiplied by 1000000 to get the value in Hz.
+       The value in Hz will be an integer but the command line may
+       contain decimal numbers when followed by a suffix.  For example
+       100.5M will be interpreted as 100500000 Hz.  Modulate must do
+       careful checking of all command-line inputs.
+
+Req13: The length (in time) of the output file shall be determined by
+       the length (in time) of the input wav file except in the case
+       of the cw modulation.
+
+Req14: This section lists every command line option that modulate must
+       support.
+
+       --help
+
+            Modulate shall print a usage help message to standard
+            error and terminiate.
+
+       --out=iq_file_name (default standard output)
+
+            This option specifies the name of the IQ data file to be
+	    generated.  Program hackrf_transfer will read this file
+	    using its -t option.
+
+        --sample_rate=value_in_hz (default 10000000)
+
+            This is the sample rate of the IQ file to be generated.
+	    The user will be expected to use this value for
+	    hackrf_transfer's -s option.
+
+        --offset=value_in_hz  (default 200000)
+
+            The modulated signal must be offset by this frequency in
+	    order to avoid the DC spike common in SDR hardware.  This
+	    value may be positive or negative.  As an example, suppose
+	    that hackrf_transfer is run using command line option "-f
+	    100000000".  The user will tune a receiver to frequency
+	    100000000+offset in order to receive the signal
+	    transmitted by the hackrf_one.
+
+          --modulation=cw|am|lsb|usb|dsb|nfm|wfms (default am)
+
+            This option selects the modulation to be performed where
+
+                cw is continuous wave.  This means to produce a sine
+		wave with a frequency equal to offset.  This is be
+		seen by receivers as an unmodulated carrier.  The cw
+		option does not read an input wav file.  Generate an
+		error if the user supplies one when cw modulation is
+		selected.  Get parameters for the cw file generation
+		from the cw-related command-line options.
+
+                am is amplitute modulation.  Use 100% modulation and
+                bandwidth equal to that used by USA commercial AM
+                broadcast stations.
+
+                lsb is single side band lower.  Implement with a
+		Hilbert transformation.  You choose an implementation
+		method for the hilbert transformation to get good
+		results. The modulated signal may occupy up to
+                3 KHz of bandwidth.  Be 100% sure that only the
+		lower side band is present in the modulated output
+		for modulation lsb.
+
+                usb is single side band upper.  Implement with a
+		Hilbert transformation.  You choose an implementation
+		method for the hilbert transformation to get good
+		results. The modulated	signal may occupy up to
+                3 KHz of bandwidth.  Be 100% sure that only the upper
+		side band is present in the modulated output for
+		modulation usb.
+
+                dsb is dual side band suppressed carrier. The
+                modulated signal may occupy up to 10 KHz of bandwidth.
+
+                nfm is narrow band FM and thus should use a modulation
+                index less than or equal to one. The modulated signal
+                may occupy up to 25 KHz of bandwidth.
+
+                wfms is stereo wide band fm.  The modulated signal must
+                use parameters consistent to broadcast FM stations in
+                the USA.  Determine parameters use as pre-emphasis and
+                modulated signal bandwidth from this fact.
+  
+           --cw_amplitude=value (default 100)
+
+                This option sets the amplitude of the sine wave
+		produced by the cw modulation.  It must be an integer
+		between 0 and 127 inclusive.  This is because of the
+		fact that the IQ files are in signed PCM8 format.
+		This option has no impact on other modulations.  If
+		the user uses this option with a modulation other than
+		cw, print a warning to standard error but continue.
+
+           --cw_duration=value (default 1000)
+
+                This option detemines the length of the IQ file when
+		cw is selected.  The unit is milliseconds.  It has no
+		effect on other modulations. If the user uses this
+		option with a modulation other than cw, print a
+		warning to standard error but continue.
+
+Reg14: Be sure to do any necessary filtering of the signals both
+       before and after modulation.  Keep in mind that the audio
+       in the input wav file may contain frequencies higher than
+       the bandwidth of a particular modulation.
+
+Req15: Avoid implementations and algoritms that read the entire input
+       stream into memory.  Instead, prefer streaming-style
+       implementations that hold no more than approximately one second
+       of signal in memory at one time with even less better. Think of
+       live modulation.  Algorithms that introduce large delays are to
+       be avoided.
+
+Req16: Implementations must be reasonably efficient in time while still
+       producing good-quality outputs.
+
+Req17: Create a README.txt file that tells the user how to install any needed
+       libraries on recent versions of Fedora and Ubuntu and describes how
+       to build the program.  Then give an example of how to run it and feed
+       the generated IQ file to hackrf_transfer for transmission.
+
+Reg18: Directory tests contains wav files.  The Makefile must contain
+       a target called "tests" that modulates each of the wav files in
+       the test directory using all available modulations using
+       default paramaters. Form IQ output file names from the input
+       file name but add an underscore and the modulation name to the
+       output file name.  The output file names must end in ".iq".
+       Also, the Makefile must include a target "clean_tests" that
+       deletes the generated IQ files.
+
+Req19: When modulate completes, print to stderr how long in real-world
+       seconds it took to complete the modulation and also how many
+       bytes were written to the IQ file.
+
+Reg20: If a modulation with any of the test input files takes more than
+       20 seconds of real world time to run, the algoritm you have chosen
+       is not fast enough.  Choose a faster and more efficient algoritm
+       and try again.  This is a performance requirement.
+
+Req21: Create a file called "assumptions" that lists any assumptions
+       you had to make due to lack of specifity in this specifation
+       document.  Be sure this is up to date when your processing is
+       complete.

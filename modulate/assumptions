@@ -1,0 +1,38 @@
+Assumptions for Modulate
+
+1. CW Modulation:
+    Since CW does not take an input file, I assumed it generates a carrier at the "offset"
+    frequency with the specified amplitude and duration.
+
+2. Sample Rate Resampling:
+    Linear interpolation is used for resampling audio to the high IQ sample rate (default 10MHz).
+    This is computationally efficient and sufficient for the required output quality.
+
+3. Filtering:
+    Simple first-order IIR low-pass filters are used for audio bandwidth limiting.
+    Specifically:
+    - AM/DSB: 5kHz audio bandwidth (10kHz RF bandwidth).
+    - NFM: 10kHz audio bandwidth (to fit in 25kHz RF bandwidth).
+    - SSB: 3kHz audio bandwidth.
+    - WFMS: 15kHz audio bandwidth (standard FM).
+
+4. FM Modulation Parameters:
+    - NFM: 5kHz deviation.
+    - WFMS: 75kHz deviation.
+
+5. Stereo WFMS:
+    The WFMS modulation includes a 19kHz pilot tone and a 38kHz DSB-SC subcarrier for
+    the L-R signal, consistent with USA broadcast FM standards.
+
+6. Clipping:
+    To avoid clipping after IQ conversion to signed PCM8, I scale the amplitude such
+    that the combined I and Q magnitude stays within range.
+
+7. Hilbert Transform:
+    For SSB, a 101-tap windowed FIR Hilbert transformer is used.
+    Note: USB and LSB logic were swapped from the initial implementation to 
+    match receiver expectations (USB: Re*cos + Im*sin, LSB: Re*cos - Im*sin).
+
+8. Performance:
+    The use of complex rotation for the carrier oscillator (avoiding repeated sin/cos)
+    is intended to meet the 20-second performance requirement for the test files.

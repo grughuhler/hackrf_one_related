@@ -1,0 +1,87 @@
+#include "modulators.h"
+#include "wav_io.h"
+#include "utils.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+#define BUF_SIZE 1024
+
+void run_dsb(const options_t *opts) {
+    wav_handle_t *wav = open_wav(opts->input_file);
+    if (!wav) return;
+
+    FILE *out = opts->out_file ? fopen(opts->out_file, "wb") : stdout;
+    if (!out) {
+        perror("Error opening output file");
+        close_wav(wav);
+        return;
+    }
+
+    iq_buffer_t iq_buf;
+    iq_buffer_init(&iq_buf, out);
+
+    struct timespec start_time;
+    clock_gettime(CLOCK_REALTIME, &start_time);
+
+    float audio_buf[BUF_SIZE];
+    long read;
+    long bytes_written = 0;
+
+    double phase_step = 2.0 * M_PI * opts->offset / opts->sample_rate;
+    float osc_re = 1.0f;
+    float osc_im = 0.0f;
+    float rot_re = (float)cos(phase_step);
+    float rot_im = (float)sin(phase_step);
+
+    double audio_time = 0;
+    double inv_sample_rate = 1.0 / opts->sample_rate;
+    double wav_dt = 1.0 / wav->info.samplerate;
+
+    float prev_sample = 0;
+    float curr_sample = 0;
+    long wav_idx = -1;
+
+    float lpf_state = 0;
+    float alpha = (float)(2.0 * M_PI * 5000.0 / wav->info.samplerate);
+    if (alpha > 1.0f) alpha = 1.0f;
+
+    while ((read = read_wav_mono(wav, audio_buf, BUF_SIZE)) > 0) {
+        for (int i = 0; i < read; i++) {
+            lpf_state += alpha * (audio_buf[i] - lpf_state);
+            audio_buf[i] = lpf_state;
+
+            prev_sample = curr_sample;
+            curr_sample = audio_buf[i];
+            wav_idx++;
+
+            double next_wav_time = (wav_idx + 1) * wav_dt;
+            while (audio_time < next_wav_time) {
+                float fract = (float)((audio_time - wav_idx * wav_dt) / wav_dt);
+                float audio_val = prev_sample + (curr_sample - prev_sample) * fract;
+                float amp = audio_val;
+
+                iq_buffer_write(&iq_buf, amp * osc_re, amp * osc_im);
+                bytes_written += 2;
+
+                float next_re = osc_re * rot_re - osc_im * rot_im;
+                float next_im = osc_re * rot_im + osc_im * rot_re;
+                osc_re = next_re;
+                osc_im = next_im;
+
+                if (bytes_written % 4000 == 0) {
+                    float mag = 1.0f / sqrtf(osc_re * osc_re + osc_im * osc_im);
+                    osc_re *= mag;
+                    osc_im *= mag;
+                }
+                audio_time += inv_sample_rate;
+            }
+        }
+    }
+
+    iq_buffer_flush(&iq_buf);
+    if (opts->out_file) fclose(out);
+    close_wav(wav);
+    report_progress(start_time, bytes_written);
+}
