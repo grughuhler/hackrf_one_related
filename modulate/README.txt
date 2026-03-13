@@ -4,7 +4,7 @@ an "IQ" file that can transmit the audio using the softwar defined
 radio (SDR) transmit/receive device called the HackRF One, specfically
 using the hackrf_transfer -t program.
 
-See YouTube video: XXX
+See YouTube video: https://youtu.be/jArYbMw2tZA
 
 This program was created by the Google Gemini AI using the gemini CLI.
 I (the human) wrote files "specification.txt" and "prompt" to tell the AI
