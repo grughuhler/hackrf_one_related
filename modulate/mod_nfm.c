@@ -29,7 +29,7 @@ void run_nfm(const options_t *opts) {
     long read;
     long bytes_written = 0;
 
-    double deviation = 5000.0;
+    double deviation = 3000.0;
     float osc_re = 1.0f;
     float osc_im = 0.0f;
 
@@ -42,16 +42,31 @@ void run_nfm(const options_t *opts) {
     long wav_idx = -1;
 
     float lpf_state = 0;
-    float alpha = (float)(2.0 * M_PI * 10000.0 / wav->info.samplerate);
+    float alpha = (float)(2.0 * M_PI * 3000.0 / wav->info.samplerate);
     if (alpha > 1.0f) alpha = 1.0f;
+
+    float pre_emp_state = 0;
+    float tau = 750e-6f;
+    float pre_emp_k = (float)(tau / wav_dt);
 
     while ((read = read_wav_mono(wav, audio_buf, BUF_SIZE)) > 0) {
         for (int i = 0; i < read; i++) {
-            lpf_state += alpha * (audio_buf[i] - lpf_state);
-            audio_buf[i] = lpf_state;
+            float in = audio_buf[i];
+
+            // Pre-emphasis
+            float pre = in + pre_emp_k * (in - pre_emp_state);
+            pre_emp_state = in;
+
+            // Hard limiter at 1.0
+            if (pre > 1.0f) pre = 1.0f;
+            if (pre < -1.0f) pre = -1.0f;
+
+            // 3kHz LPF (Splatter filter)
+            lpf_state += alpha * (pre - lpf_state);
+            float filtered = lpf_state;
 
             prev_sample = curr_sample;
-            curr_sample = audio_buf[i];
+            curr_sample = filtered;
             wav_idx++;
 
             double next_wav_time = (wav_idx + 1) * wav_dt;

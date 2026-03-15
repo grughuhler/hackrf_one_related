@@ -56,15 +56,22 @@ void run_wfms(const options_t *opts) {
             float l = audio_buf[i*2];
             float r = audio_buf[i*2+1];
             
-            // 15kHz LPF
-            l_lpf_state += lpf_alpha * (l - l_lpf_state);
-            r_lpf_state += lpf_alpha * (r - r_lpf_state);
-            l = l_lpf_state;
-            r = r_lpf_state;
-
+            // Pre-emphasis
             float l_pre = l + pre_emp_k * (l - l_prev_in);
             float r_pre = r + pre_emp_k * (r - r_prev_in);
             l_prev_in = l; r_prev_in = r;
+
+            // Hard limiter at 1.0
+            if (l_pre > 1.0f) l_pre = 1.0f;
+            if (l_pre < -1.0f) l_pre = -1.0f;
+            if (r_pre > 1.0f) r_pre = 1.0f;
+            if (r_pre < -1.0f) r_pre = -1.0f;
+
+            // 15kHz LPF
+            l_lpf_state += lpf_alpha * (l_pre - l_lpf_state);
+            r_lpf_state += lpf_alpha * (r_pre - r_lpf_state);
+            l_pre = l_lpf_state;
+            r_pre = r_lpf_state;
 
             prev_l = curr_l; curr_l = l_pre;
             prev_r = curr_r; curr_r = r_pre;
